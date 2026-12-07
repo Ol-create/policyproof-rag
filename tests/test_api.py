@@ -48,6 +48,7 @@ def answering(*quotes, find="20 working days"):
 def test_health():
     r = client_with(None).get("/health")
     assert r.status_code == 200 and r.json() == {"status": "ok"}
+    assert r.headers["content-type"] == "application/json; charset=utf-8"
 
 
 def test_answer_matches_contract():
@@ -80,6 +81,16 @@ def test_distinct_quotes_from_one_section_are_all_kept():
         "Full-time employees receive 20 working days",
         "more than 5 years of continuous service receive 25 working days",
     ]
+
+
+def test_excerpt_numbers_are_removed_from_answer():
+    def llm(q, chunks):
+        n = number_of(chunks, "20 working days")
+        return LLMAnswer(answered=True, answer=f"You get 20 working days [{n}]. More after 5 years [1, 2].",
+                         citations=[LLMCitation(chunk_id=n, quote="Full-time employees receive 20 working days")])
+
+    body = client_with(llm).post("/ask", json={"question": "Annual leave?"}).json()
+    assert body["answer"] == "You get 20 working days. More after 5 years."
 
 
 def test_made_up_quote_is_refused():

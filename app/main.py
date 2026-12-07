@@ -27,7 +27,12 @@ async def lifespan(app: FastAPI):
     yield
 
 
-app = FastAPI(title="PolicyProof", lifespan=lifespan)
+class UTF8JSONResponse(JSONResponse):
+    # Say the encoding explicitly: Windows PowerShell 5.1 otherwise decodes UTF-8 as Latin-1 (’ → â€™).
+    media_type = "application/json; charset=utf-8"
+
+
+app = FastAPI(title="PolicyProof", lifespan=lifespan, default_response_class=UTF8JSONResponse)
 
 
 @app.exception_handler(RequestValidationError)
@@ -35,7 +40,7 @@ async def invalid_request(request: Request, exc: RequestValidationError) -> JSON
     err = exc.errors()[0]
     field = ".".join(p for p in err.get("loc", ()) if isinstance(p, str) and p != "body")
     message = f"{field}: {err['msg']}" if field else err["msg"]
-    return JSONResponse(status_code=422, content={"error": message})
+    return UTF8JSONResponse(status_code=422, content={"error": message})
 
 
 @app.get("/health")
@@ -49,4 +54,4 @@ def ask(body: AskRequest, request: Request):
         return answer_question(body.question, request.app.state.retriever, request.app.state.llm, TOP_K)
     except Exception:
         log.exception("Failed to answer: %s", body.question)
-        return JSONResponse(status_code=500, content={"error": "Internal error while answering"})
+        return UTF8JSONResponse(status_code=500, content={"error": "Internal error while answering"})

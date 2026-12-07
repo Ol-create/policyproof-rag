@@ -15,6 +15,7 @@ MIN_QUOTE_CHARS = 10
 RETRY_BUDGET_S = 25  # only retry if the first attempt left time inside the 60 s limit
 
 _MARKDOWN = re.compile(r"[*#`-]")
+_EXCERPT_REF = re.compile(r"\s*\[\d+(?:\s*,\s*\d+)*\]")  # "[2]" or "[1, 3]": internal excerpt numbers
 _WRAPPERS = "\"'“”‘’ "
 
 
@@ -65,7 +66,8 @@ def answer_question(question: str, retriever: Retriever, llm: LLM, k: int) -> As
             return refusal
         citations = verify_citations(result, chunks)
         if citations:
-            return AskResponse(question=question, answered=True, answer=result.answer, citations=citations)
+            answer = _EXCERPT_REF.sub("", result.answer).strip()  # users never see excerpt numbers
+            return AskResponse(question=question, answered=True, answer=answer, citations=citations)
         log.warning("attempt %d: citation check failed: %s", attempt, result.citations)
 
     log.warning("refusing: no verifiable citation")
