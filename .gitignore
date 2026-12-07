@@ -1,0 +1,12 @@
+# secrets
+.env
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# private working notes (not part of the submission)
+IMPLEMENTATION_GUIDE.md
+reference-answers-do-not-commit.md
