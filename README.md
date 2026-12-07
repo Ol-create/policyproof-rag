@@ -67,6 +67,49 @@ A question the policies don't cover:
 
 Invalid input (missing, empty or over 1000 characters) returns 422 `{"error": "..."}`. A failure inside the service, such as the model provider being unavailable, returns 500 `{"error": "..."}`, never a refusal.
 
+### Testing with Postman
+
+Start the service first (`python -m app`) and keep that terminal open. Use the Postman desktop app: the web version can't reach `127.0.0.1` without Postman's Desktop Agent.
+
+1. **Health check:** create a request, set the method to **GET** and the URL to `http://127.0.0.1:8000/health`, and click **Send**. Expect `200 OK` with `{"status": "ok"}`.
+2. **Ask a question:** create a request, set the method to **POST** and the URL to `http://127.0.0.1:8000/ask`. On the **Body** tab choose **raw**, then **JSON** from the dropdown (this sets `Content-Type: application/json`), paste a body, and click **Send**:
+
+   ```json
+   { "question": "How much paternity leave do I get?" }
+   ```
+
+Bodies to try:
+
+| Body | Expected |
+|---|---|
+| `{ "question": "What is the deadline for submitting an expense claim?" }` | 200, answered, cites `05_expense_reimbursement_policy#2` |
+| `{ "question": "I stayed in a hotel costing NGN 70,000 per night on a domestic work trip. Is that within the limit, and who needs to approve my claim?" }` | 200, answered, cites `04_business_travel_policy#4` and `05_expense_reimbursement_policy#3` |
+| `{ "question": "Can I bring my dog to the office?" }` | 200, `answered: false`, `citations: []` |
+| `{ "question": "" }` | 422, `{"error": "question: String should have at least 1 character"}` |
+| `{}` | 422, `{"error": "question: Field required"}` |
+| `{ "question": 42 }` | 422, `{"error": "question: Input should be a valid string"}` |
+
+Optional automatic checks: on the POST request, open **Scripts → Post-response** (called **Tests** in older Postman versions), paste the script below, and send. Results appear in the response panel's **Test Results** tab. Save the requests in a collection and click **Run** to send them all at once.
+
+```javascript
+pm.test("status is 200", () => pm.response.to.have.status(200));
+
+const body = pm.response.json();
+pm.test("contract fields, in order", () =>
+  pm.expect(Object.keys(body)).to.eql(["question", "answered", "answer", "citations"]));
+
+pm.test("citations match answered", () => {
+  if (body.answered) {
+    pm.expect(body.citations.length).to.be.above(0);
+    body.citations.forEach(c => pm.expect(c).to.have.all.keys("doc_id", "section", "quote"));
+  } else {
+    pm.expect(body.citations).to.eql([]);
+  }
+});
+```
+
+If Postman says **Could not send request** or `ECONNREFUSED`, the service isn't running. If a normal question returns 422, check that the body type is **raw → JSON**.
+
 ### Tests and evaluation
 
 ```powershell
